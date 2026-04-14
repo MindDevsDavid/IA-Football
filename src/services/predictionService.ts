@@ -1,7 +1,6 @@
 import { footballDataClient } from '../api/footballDataClient';
 import { formService } from './formService';
 import { h2hService } from './h2hService';
-import { injuriesService } from './injuriesService';
 import { PredictionInput, PredictionOutput, TeamForm } from '../types';
 
 interface TeamFeatures {
@@ -9,7 +8,6 @@ interface TeamFeatures {
   formScore: number;
   goalsScored: number;
   goalsConceded: number;
-  injuryPenalty: number;
 }
 
 export class PredictionService {
@@ -32,12 +30,10 @@ export class PredictionService {
 
     const homeForm = await formService.getTeamForm(input.homeTeamId, homeMatches);
     const awayForm = await formService.getTeamForm(input.awayTeamId, awayMatches);
-    const homeInjuries = await injuriesService.getTeamInjuries(input.homeTeamId);
-    const awayInjuries = await injuriesService.getTeamInjuries(input.awayTeamId);
     const h2h = await h2hService.getHeadToHead(input.homeTeamId, input.awayTeamId);
 
-    const homeFeatures = this.extractTeamFeatures(homeForm, homeTeamStanding?.position || 10, homeInjuries.count);
-    const awayFeatures = this.extractTeamFeatures(awayForm, awayTeamStanding?.position || 10, awayInjuries.count);
+    const homeFeatures = this.extractTeamFeatures(homeForm, homeTeamStanding?.position || 10);
+    const awayFeatures = this.extractTeamFeatures(awayForm, awayTeamStanding?.position || 10);
 
     const homeScore = this.calculateTeamScore(homeFeatures, awayFeatures, h2h, input);
     const awayScore = this.calculateTeamScore(awayFeatures, homeFeatures, h2h, input);
@@ -59,14 +55,13 @@ export class PredictionService {
     };
   }
 
-  private extractTeamFeatures(form: TeamForm, position: number, injuryCount: number): TeamFeatures {
+  private extractTeamFeatures(form: TeamForm, position: number): TeamFeatures {
     const avg = formService.calculateGoalsAverage(form);
     return {
       position,
       formScore: form.formScore,
       goalsScored: avg.scored,
       goalsConceded: avg.conceded,
-      injuryPenalty: injuriesService.calculateInjuryPenalty({ teamId: form.teamId, players: [], count: injuryCount }),
     };
   }
 
@@ -86,8 +81,6 @@ export class PredictionService {
 
     const h2hAdvantage = h2hService.calculateH2HAdvantage(h2h);
     score += h2hAdvantage * this.weights.h2h;
-
-    score += teamFeatures.injuryPenalty * this.weights.injuries;
 
     score += this.weights.homeAdvantage;
 
@@ -117,7 +110,6 @@ export class PredictionService {
       { name: 'Posición en tabla', homeValue: homeFeatures.position, awayValue: awayFeatures.position },
       { name: 'Forma (%)', homeValue: Math.round(homeFeatures.formScore), awayValue: Math.round(awayFeatures.formScore) },
       { name: 'Goles prom.', homeValue: homeFeatures.goalsScored.toFixed(1), awayValue: awayFeatures.goalsScored.toFixed(1) },
-      { name: 'Lesiones', homeValue: -homeFeatures.injuryPenalty / 5, awayValue: -awayFeatures.injuryPenalty / 5 },
     ];
   }
 }

@@ -58,18 +58,6 @@ export interface HeadToHead {
   draws: number;
 }
 
-export interface TeamInjuries {
-  teamId: number;
-  players: {
-    name: string;
-    type: 'SUSPENDED' | 'INJURED';
-    reason: string;
-    startDate: string;
-    endDate?: string;
-  }[];
-  count: number;
-}
-
 export interface PredictionInput {
   homeTeamId: number;
   awayTeamId: number;
