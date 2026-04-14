@@ -1,0 +1,100 @@
+import 'dotenv/config';
+import express from 'express';
+import path from 'path';
+import { predictionService } from './services/predictionService';
+import { footballDataClient } from './api/footballDataClient';
+import { PredictionInput } from './types';
+
+const app = express();
+app.use(express.json());
+
+app.use(express.static(path.join(__dirname, '../public')));
+
+app.get('/health', (_req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+app.get('/competitions/:id/matches', async (req, res) => {
+  try {
+    const competitionId = parseInt(req.params.id);
+    const daysAhead = parseInt(req.query.days as string) || 7;
+    
+    const now = new Date();
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const futureDate = new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000);
+
+    const toLocalDateString = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const dateFrom = toLocalDateString(yesterday);
+    const dateTo = toLocalDateString(futureDate);
+    
+    console.log('[API] Request matches:', { competitionId, dateFrom, dateTo });
+    
+    const allMatches = await footballDataClient.getMatches(competitionId, undefined, dateFrom, dateTo);
+    console.log('[API] All matches fetched:', allMatches.length);
+    
+    const excludedStatuses = ['FINISHED', 'CANCELLED', 'AWARDED'];
+    const upcomingMatches = allMatches.filter(match => {
+      const included = !excludedStatuses.includes(match.status);
+      console.log('[API] Match:', match.id, 'status:', match.status, 'included:', included);
+      return included;
+    }).sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime());
+    
+    console.log('[API] Upcoming matches:', upcomingMatches.length);
+    
+    const matchesResponse = upcomingMatches.map(match => ({
+      id: match.id,
+      homeTeam: { id: match.homeTeam.id, name: match.homeTeam.name, shortName: match.homeTeam.shortName, crest: match.homeTeam.crest },
+      awayTeam: { id: match.awayTeam.id, name: match.awayTeam.name, shortName: match.awayTeam.shortName, crest: match.awayTeam.crest },
+      utcDate: match.utcDate,
+      status: match.status,
+      competition: match.competition,
+    }));
+    
+    res.json({ count: matchesResponse.length, matches: matchesResponse });
+  } catch (error) {
+    console.error('Error fetching matches:', error);
+    res.status(500).json({ error: 'Error al obtener partidos' });
+  }
+});
+
+app.get('/teams', async (_req, res) => {
+  try {
+    const standings = await footballDataClient.getStandings(2014);
+    res.json({
+      competition: 'Premier League',
+      teams: standings.map(s => ({
+        id: s.team.id,
+        name: s.team.name,
+        position: s.position
+      }))
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Error al obtener equipos' });
+  }
+});
+
+app.post('/predict', async (req, res) => {
+  try {
+    const input: PredictionInput = req.body;
+    
+    if (!input.homeTeamId || !input.awayTeamId) {
+      return res.status(400).json({ error: 'Faltan homeTeamId o awayTeamId' });
+    }
+
+    const prediction = await predictionService.predict(input);
+    res.json(prediction);
+  } catch (error) {
+    console.error('Prediction error:', error);
+    res.status(500).json({ error: 'Error al generar predicción' });
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, () => {
+  console.log(`IA Football API running on port ${PORT}`);
+});
+
+export default app;

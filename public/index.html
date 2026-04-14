@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IA Football - Predicciones Champions</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>🏆 IA Football</h1>
+      <p>Predicciones de Champions League</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="controls">
+      <label for="days-filter">Partidos próximos:</label>
+      <select id="days-filter">
+        <option value="7" selected>7 días</option>
+        <option value="14">14 días</option>
+        <option value="30">30 días</option>
+      </select>
+      <button id="refresh-btn" class="btn">🔄 Actualizar</button>
+    </div>
+
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      <p>Cargando partidos...</p>
+    </div>
+
+    <div id="matches-container" class="matches-grid"></div>
+
+    <div id="no-matches" class="no-matches hidden">
+      <p>No hay partidos programados en los próximos días.</p>
+    </div>
+  </main>
+
+  <div id="prediction-modal" class="modal hidden">
+    <div class="modal-content">
+      <span class="close-modal">&times;</span>
+      
+      <div class="match-header">
+        <div class="team home">
+          <img id="modal-home-crest" src="" alt="">
+          <h2 id="modal-home-name"></h2>
+        </div>
+        <div class="vs">VS</div>
+        <div class="team away">
+          <img id="modal-away-crest" src="" alt="">
+          <h2 id="modal-away-name"></h2>
+        </div>
+      </div>
+
+      <p id="modal-match-date" class="match-date"></p>
+
+      <div class="predictions-section">
+        <h3>Predicción</h3>
+        <div class="probability-bars">
+          <div class="bar-container">
+            <span class="bar-label" id="bar-home-label"></span>
+            <div class="bar-wrapper">
+              <div class="bar home-bar" id="home-bar"></div>
+            </div>
+            <span class="bar-value" id="home-prob"></span>
+          </div>
+          <div class="bar-container">
+            <span class="bar-label draw-label">Empate</span>
+            <div class="bar-wrapper">
+              <div class="bar draw-bar" id="draw-bar"></div>
+            </div>
+            <span class="bar-value" id="draw-prob"></span>
+          </div>
+          <div class="bar-container">
+            <span class="bar-label" id="bar-away-label"></span>
+            <div class="bar-wrapper">
+              <div class="bar away-bar" id="away-bar"></div>
+            </div>
+            <span class="bar-value" id="away-prob"></span>
+          </div>
+        </div>
+        
+        <div class="recommended-bet">
+          <span class="bet-label">Apuesta recomendada:</span>
+          <span id="recommended-bet" class="bet-value"></span>
+        </div>
+
+        <div class="confidence">
+          <span>Confianza:</span>
+          <span id="confidence-badge" class="badge"></span>
+        </div>
+      </div>
+
+      <div class="features-section">
+        <h3>Factores influyentes</h3>
+        <div id="features-list" class="features-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
