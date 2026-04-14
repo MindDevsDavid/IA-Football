@@ -15,13 +15,11 @@ export const config = {
   },
   prediction: {
     weights: {
-      formLast5: 0.25,
-      tablePosition: 0.15,
-      injuries: 0.15,
-      h2h: 0.15,
-      isFinal: 0.10,
-      isQualified: 0.10,
-      coachChange: 0.10,
+      form: 0.35,
+      position: 0.20,
+      h2h: 0.25,
+      homeAdvantage: 0.10,
+      context: 0.10,
     },
   },
 };

@@ -1,4 +1,5 @@
 import { footballDataClient } from '../api/footballDataClient';
+import { config } from '../config';
 import { formService } from './formService';
 import { h2hService } from './h2hService';
 import { PredictionInput, PredictionOutput, TeamForm } from '../types';
@@ -11,14 +12,7 @@ interface TeamFeatures {
 }
 
 export class PredictionService {
-  private weights = {
-    form: 0.30,
-    position: 0.15,
-    h2h: 0.20,
-    injuries: 0.15,
-    homeAdvantage: 0.10,
-    context: 0.10,
-  };
+  private weights = config.prediction.weights;
 
   async predict(input: PredictionInput): Promise<PredictionOutput> {
     const homeMatches = await footballDataClient.getTeamMatches(input.homeTeamId, 5);
@@ -35,13 +29,16 @@ export class PredictionService {
     const homeFeatures = this.extractTeamFeatures(homeForm, homeTeamStanding?.position || 10);
     const awayFeatures = this.extractTeamFeatures(awayForm, awayTeamStanding?.position || 10);
 
-    const homeScore = this.calculateTeamScore(homeFeatures, awayFeatures, h2h, input);
-    const awayScore = this.calculateTeamScore(awayFeatures, homeFeatures, h2h, input);
+    const homeRaw = this.calculateTeamScore(homeFeatures, awayFeatures, h2h, input, true);
+    const awayRaw = this.calculateTeamScore(awayFeatures, homeFeatures, h2h, input, false);
 
-    const totalScore = homeScore + awayScore + 0.1;
-    const homeProb = homeScore / totalScore;
-    const awayProb = awayScore / totalScore;
-    const drawProb = 0.1 / totalScore;
+    const total = homeRaw + awayRaw;
+    const dominance = total > 0 ? Math.abs(homeRaw - awayRaw) / total : 0;
+    const drawProb = Math.max(0.08, 0.30 - dominance * 0.35);
+
+    const remainingProb = 1 - drawProb;
+    const homeProb = remainingProb * (homeRaw / total);
+    const awayProb = remainingProb * (awayRaw / total);
 
     const confidence = this.determineConfidence(homeForm, awayForm, h2h);
 
@@ -69,25 +66,24 @@ export class PredictionService {
     teamFeatures: TeamFeatures,
     opponentFeatures: TeamFeatures,
     h2h: any,
-    input: PredictionInput
+    input: PredictionInput,
+    isHome: boolean
   ): number {
-    let score = 0;
+    const formStrength = (teamFeatures.formScore / 100) * this.weights.form;
 
-    const formDiff = teamFeatures.formScore - opponentFeatures.formScore;
-    score += formDiff * this.weights.form;
-
-    const posFactor = (20 - teamFeatures.position) / 20;
-    score += posFactor * this.weights.position;
+    const posStrength = ((20 - teamFeatures.position) / 19) * this.weights.position;
 
     const h2hAdvantage = h2hService.calculateH2HAdvantage(h2h);
-    score += h2hAdvantage * this.weights.h2h;
+    const h2hStrength = ((h2hAdvantage + 1) / 2) * this.weights.h2h;
 
-    score += this.weights.homeAdvantage;
+    const homeBonus = isHome ? this.weights.homeAdvantage : 0;
 
-    if (input.isFinal) score *= 1.0 + (input.isFinal ? 0.1 : 0);
-    if (input.isQualified) score *= 1.0 + (input.isQualified ? 0.05 : 0);
+    let score = formStrength + posStrength + h2hStrength + homeBonus;
 
-    return Math.max(0.1, score + 50);
+    if (input.isFinal) score *= 1.05;
+    if (input.isQualified) score *= 1.03;
+
+    return Math.max(0.05, score);
   }
 
   private determineConfidence(homeForm: TeamForm, awayForm: TeamForm, h2h: any): 'LOW' | 'MEDIUM' | 'HIGH' {

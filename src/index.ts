@@ -29,19 +29,12 @@ app.get('/competitions/:id/matches', async (req, res) => {
     const dateFrom = toLocalDateString(yesterday);
     const dateTo = toLocalDateString(futureDate);
     
-    console.log('[API] Request matches:', { competitionId, dateFrom, dateTo });
-    
     const allMatches = await footballDataClient.getMatches(competitionId, undefined, dateFrom, dateTo);
-    console.log('[API] All matches fetched:', allMatches.length);
-    
+
     const excludedStatuses = ['FINISHED', 'CANCELLED', 'AWARDED'];
-    const upcomingMatches = allMatches.filter(match => {
-      const included = !excludedStatuses.includes(match.status);
-      console.log('[API] Match:', match.id, 'status:', match.status, 'included:', included);
-      return included;
-    }).sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime());
-    
-    console.log('[API] Upcoming matches:', upcomingMatches.length);
+    const upcomingMatches = allMatches.filter(match =>
+      !excludedStatuses.includes(match.status)
+    ).sort((a, b) => new Date(a.utcDate).getTime() - new Date(b.utcDate).getTime());
     
     const matchesResponse = upcomingMatches.map(match => ({
       id: match.id,

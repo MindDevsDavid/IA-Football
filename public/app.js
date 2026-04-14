@@ -1,11 +1,21 @@
 const API_BASE = '';
-const CHAMPIONS_LEAGUE_ID = 2001;
 
+const COMPETITIONS = {
+  2001: 'UEFA Champions League',
+  2152: 'Copa Libertadores',
+};
+
+let currentCompetitionId = 2001;
 let currentMatches = [];
+
+function getSelectedCompetitionId() {
+  return parseInt(document.getElementById('competition-filter').value);
+}
 
 async function fetchUpcomingMatches(days = 7) {
   try {
-    const response = await fetch(`${API_BASE}/competitions/${CHAMPIONS_LEAGUE_ID}/matches?days=${days}`);
+    currentCompetitionId = getSelectedCompetitionId();
+    const response = await fetch(`${API_BASE}/competitions/${currentCompetitionId}/matches?days=${days}`);
     if (!response.ok) throw new Error('Error al obtener partidos');
     const data = await response.json();
     return data.matches;
@@ -27,7 +37,7 @@ async function fetchPrediction(homeTeamId, awayTeamId) {
         isFinal: false,
         isQualified: false,
         hasRecentCoachChange: false,
-        leagueId: CHAMPIONS_LEAGUE_ID
+        leagueId: currentCompetitionId
       })
     });
     if (!response.ok) throw new Error('Error al obtener predicción');
@@ -183,7 +193,8 @@ document.addEventListener('DOMContentLoaded', () => {
   loadMatches();
   
   document.getElementById('refresh-btn').addEventListener('click', loadMatches);
-  
+
+  document.getElementById('competition-filter').addEventListener('change', loadMatches);
   document.getElementById('days-filter').addEventListener('change', loadMatches);
   
   document.querySelector('.close-modal').addEventListener('click', () => {
